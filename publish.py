@@ -37,6 +37,9 @@ if os.getenv("SADALI_PUBLISH_ENABLED") != "true" or os.getenv("SADALI_TEST") == 
     print("Preflight only. No image charges or publishing.")
     sys.exit(0)
 kind = os.getenv("SADALI_KIND", "photo")
+if os.getenv("SADALI_EXTRA_REEL") == "true" and kind == "reel":
+    rng.seed(day + "animated-extra-reel-v1")
+    caption = "හිතට දැනෙන ආදරයක්... ❤️\n\nආදරේ කියන්නේ ළඟින් ඉන්න එක විතරක් නෙවෙයි. දුරින් හිටියත් හිතට දැනෙන එකයි.\n\n— Sadali 🤍\nAI නිර්මාණය කළ ඡායාරූපයකි."
 caption += "\n" + ("#SadaliReel" if kind == "reel" else "#SadaliPhoto")
 posts = checked(requests.get(graph+"/"+page+"/published_posts", headers=headers, params={"fields":"id,message,created_time","limit":30},timeout=30),"Facebook duplicate check")
 for post in posts.get("data",[]):
