@@ -37,12 +37,12 @@ if os.getenv("SADALI_PUBLISH_ENABLED") != "true" or os.getenv("SADALI_TEST") == 
     print("Preflight only. No image charges or publishing.")
     sys.exit(0)
 kind = os.getenv("SADALI_KIND", "photo")
-caption += "\n" + ("#SadaliReel" if kind == "reel" else "#SadaliPhoto")
+caption += "\n🎬" if kind == "reel" else ""
 posts = checked(requests.get(graph+"/"+page+"/published_posts", headers=headers, params={"fields":"id,message,created_time","limit":30},timeout=30),"Facebook duplicate check")
 for post in posts.get("data",[]):
     msg = post.get("message","")
     created = datetime.datetime.fromisoformat(post["created_time"].replace("Z","+00:00")).astimezone(ZoneInfo("Asia/Colombo"))
-    if created.date() == now.date() and msg.startswith(caption.split("\n")[0]) and msg.endswith(caption.split("\n")[-1]):
+    if created.date() == now.date() and msg.startswith(caption.split("\n")[0]) and ((kind == "reel") == (msg.endswith("🎬") or msg.endswith("#SadaliReel"))):
         print("Slot already published."); sys.exit(0)
     if msg == caption:
         raise SystemExit("Caption repeated; refusing duplicate.")
