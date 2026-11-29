@@ -39,9 +39,9 @@ jobs:
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       SADALI_PUBLISH_ENABLED: ${{ vars.SADALI_PUBLISH_ENABLED || 'true' }}
       SADALI_SLOT: ${{ github.event_name == 'schedule' && ((github.event.schedule == '0 1 * * *' || github.event.schedule == '30 1 * * *') && 'morning' || 'night') || inputs.slot }}
-      SADALI_KIND: ${{ github.event_name == 'schedule' && (startsWith(github.event.schedule, '30 ') && 'reel' || 'photo') || inputs.kind || 'photo' }}
+      SADALI_KIND: ${{ (github.event_name == 'push' && github.event.head_commit.message == 'Publish new Sadali reel now' && 'reel') || (github.event_name == 'schedule' && (startsWith(github.event.schedule, '30 ') && 'reel' || 'photo')) || inputs.kind || 'photo' }}
       SADALI_FIRST_POST: ${{ github.event_name == 'push' && github.event.head_commit.message == 'Publish authorized first Sadali photo now' && 'true' || 'false' }}
-      SADALI_TEST: ${{ ((github.event_name == 'push' && github.event.head_commit.message != 'Publish authorized first Sadali photo now') || (github.event_name == 'workflow_dispatch' && inputs.test_only)) && 'true' || 'false' }}
+      SADALI_TEST: ${{ ((github.event_name == 'push' && github.event.head_commit.message != 'Publish authorized first Sadali photo now' && github.event.head_commit.message != 'Publish new Sadali reel now') || (github.event_name == 'workflow_dispatch' && inputs.test_only)) && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
