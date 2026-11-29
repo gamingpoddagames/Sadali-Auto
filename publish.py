@@ -1,4 +1,5 @@
-import os, sys, base64, datetime, random, pathlib, requests
+import os, sys, base64, datetime, random, pathlib, requests, subprocess, tempfile, time
+from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
 def required(name):
@@ -17,7 +18,7 @@ slot = os.getenv("SADALI_SLOT") or ("morning" if now.hour < 12 else "night")
 if slot not in ("morning", "night"):
     raise SystemExit("Invalid slot")
 day = now.date().isoformat()
-rng = random.Random(day + slot)
+rng = random.Random(day + slot + os.getenv("SADALI_KIND","photo"))
 morning = ["අදත් ලස්සනට හිනා වෙලා ඉන්න ළමයෝ.", "හිතට සැනසීමක් දැනෙන ලස්සන දවසක් වේවා.", "අද දවස ආදරෙන් පටන් ගමු.", "පුංචි හිනාවක් වුණත් කෙනෙකුගේ දවස ලස්සන කරනවා.", "උදේම ඔයාට ලස්සන පැතුමක්."]
 night = ["අද මහන්සි වුණ හිතට දැන් ටිකක් විවේක දෙන්න.", "හෙට අලුත් දවසක්. අද දුක හිතේ තියාගෙන නිදාගන්න එපා.", "හිත නිවෙන ලස්සන හීනයක් දකින්න.", "දවස අවසානයේ හිතට ඕනෑ පුංචි සැනසීමක්.", "අද දවස කොහොම ගෙවුණත් හෙට ගැන බලාපොරොත්තුවක් තියාගන්න."]
 love = ["ආදරේ කියන්නේ එකිනෙකා තේරුම් ගන්න එක.", "හිතට දැනෙන ආදරේ වචනවලට වඩා වටිනවා.", "ඔයාට ඔයා ගැනත් ආදරයක් තියෙන්න ඕනෑ.", "කෙනෙක් වෙනුවෙන් පුංචි වෙලාවක් වෙන් කරන එකත් ආදරයක්.", "හොඳ ආදරයක් හිතට බයක් නෙවෙයි සැනසීමක් ගේනවා.", "ආදරේ ලස්සන වෙන්නේ ගෞරවයත් එක්ක.", "අපි හැමෝටම හිතේ තියෙන දේ අහගෙන ඉන්න කෙනෙක් ඕනෑ."]
@@ -35,15 +36,20 @@ print("Verified Sadali Page identity.")
 if os.getenv("SADALI_PUBLISH_ENABLED") != "true" or os.getenv("SADALI_TEST") == "true":
     print("Preflight only. No image charges or publishing.")
     sys.exit(0)
+kind = os.getenv("SADALI_KIND", "photo")
+caption += "\n" + ("#SadaliReel" if kind == "reel" else "#SadaliPhoto")
 posts = checked(requests.get(graph+"/"+page+"/published_posts", headers=headers, params={"fields":"id,message,created_time","limit":30},timeout=30),"Facebook duplicate check")
 for post in posts.get("data",[]):
     msg = post.get("message","")
     created = datetime.datetime.fromisoformat(post["created_time"].replace("Z","+00:00")).astimezone(ZoneInfo("Asia/Colombo"))
-    if created.date() == now.date() and msg.startswith(caption.split("\n")[0]):
+    if created.date() == now.date() and msg.startswith(caption.split("\n")[0]) and msg.endswith(caption.split("\n")[-1]):
         print("Slot already published."); sys.exit(0)
     if msg == caption:
         raise SystemExit("Caption repeated; refusing duplicate.")
-photo = pathlib.Path("photos") / slot / (day+".jpg")
+kind = os.getenv("SADALI_KIND", "photo")
+if kind not in ("photo", "reel"):
+    raise SystemExit("Invalid content kind")
+photo = pathlib.Path("photos") / slot / (day + ("-reel" if kind == "reel" else "") + ".jpg")
 if photo.is_file():
     image = photo.read_bytes()
 else:
@@ -55,10 +61,35 @@ else:
     scene = rng.choice(["sunlit veranda with tea","garden in morning sunlight","bright window with flowers"] if slot=="morning" else ["warm bedside lamp","cozy reading nook","quiet balcony at dusk"])
     prompt = f"Create a new natural portrait of the same fictional adult Sri Lankan woman as the supplied AI portrait. Preserve recognizable facial identity, age and features. Wearing {outfit}, in a {scene}, realistic lighting and candid expression. Modest everyday styling, no text, no logos. A distinct composition from the reference."
     with reference.open("rb") as f:
-        result = checked(requests.post("https://api.openai.com/v1/images/edits",headers={"Authorization":"Bearer "+key},files={"image":("reference.png",f,"image/png")},data={"model":"gpt-image-1-mini","prompt":prompt,"size":"1024x1024","quality":"low","output_format":"jpeg"},timeout=240),"Image generation")
+        result = checked(requests.post("https://api.openai.com/v1/images/edits",headers={"Authorization":"Bearer "+key},files={"image":("reference.png",f,"image/png")},data={"model":"gpt-image-1-mini","prompt":prompt,"size":"1024x1536","quality":"low","output_format":"jpeg"},timeout=240),"Image generation")
     image = base64.b64decode(result["data"][0]["b64_json"])
 if not image.startswith(b"\xff\xd8"):
     raise SystemExit("Expected JPEG image; refusing upload.")
+if kind == "reel":
+    with tempfile.TemporaryDirectory() as tmp:
+        src = pathlib.Path(tmp)/"portrait.jpg"
+        out = pathlib.Path(tmp)/"reel.mp4"
+        src.write_bytes(image)
+        subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-loop","1","-i",str(src),"-f","lavfi","-i","anullsrc=r=44100:cl=stereo","-vf","scale=2160:3840:force_original_aspect_ratio=increase,crop=2160:3840,zoompan=z='min(zoom+0.0005,1.12)':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=1080x1920:fps=30,format=yuv420p","-t","12","-c:v","libx264","-preset","fast","-c:a","aac","-movflags","+faststart",str(out)],check=True)
+        endpoint = graph+"/"+page+"/video_reels"
+        start = checked(requests.post(endpoint,headers=headers,data={"upload_phase":"start"},timeout=30),"Reel session")
+        video_id = start["video_id"]
+        upload_url = start["upload_url"]
+        if urlparse(upload_url).scheme != "https" or urlparse(upload_url).hostname != "rupload.facebook.com":
+            raise SystemExit("Unexpected upload host")
+        with out.open("rb") as stream:
+            checked(requests.post(upload_url,headers={"Authorization":"OAuth "+token,"offset":"0","file_size":str(out.stat().st_size),"Content-Type":"application/octet-stream"},data=stream,timeout=180),"Reel upload")
+        finish = checked(requests.post(endpoint,headers=headers,data={"upload_phase":"finish","video_id":video_id,"video_state":"PUBLISHED","description":caption},timeout=60),"Reel publish request")
+        if not finish.get("success"):
+            raise SystemExit("Reel publish not accepted")
+        for _ in range(12):
+            status = checked(requests.get(graph+"/"+video_id,headers=headers,params={"fields":"status"},timeout=30),"Reel status").get("status",{})
+            if status.get("publishing_phase",{}).get("status") == "complete":
+                print("Reel published:",video_id); sys.exit(0)
+            if status.get("video_status") == "error":
+                raise SystemExit("Reel processing error")
+            time.sleep(10)
+        raise SystemExit("Reel accepted but publication not confirmed; inspect Facebook before retrying.")
 result = checked(requests.post(graph+"/"+page+"/photos",headers=headers,files={"source":("sadali.jpg",image,"image/jpeg")},data={"message":caption,"published":"true"},timeout=90),"Facebook upload")
 if not result.get("id"):
     raise SystemExit("Facebook did not confirm photo ID.")
