@@ -64,25 +64,35 @@ else:
         reference = uploaded
     if not reference.is_file():
         raise SystemExit("Upload assets/reference.png first.")
-    outfit = rng.choice(["pastel cotton blouse","simple floral dress","light blue casual top","soft pink linen shirt","cream kurta","lavender sundress","sage green blouse","white cotton dress"])
-    scene = rng.choice(["sunlit veranda with tea","garden in morning sunlight","bright window with flowers","Sri Lankan beach at sunrise","quiet lakeside path","flower market","cafe courtyard","tea estate viewpoint","rainy window with a cup of tea"] if slot=="morning" else ["warm bedside lamp","cozy reading nook","quiet balcony at dusk","rainy evening cafe","sunset beach","garden lanterns","veranda under the stars","quiet living room with a book"])
-    prompt = f"Create a new natural portrait of the same fictional adult Sri Lankan woman as the supplied AI portrait. Preserve recognizable facial identity, age and features. Wearing {outfit}, in a {scene}, realistic lighting and candid expression. Modest everyday styling, no text, no logos. A distinct composition from the reference."
-    if key:
-        with reference.open("rb") as f:
-            result = checked(requests.post("https://api.openai.com/v1/images/edits",headers={"Authorization":"Bearer "+key},files={"image":(reference.name,f,"image/jpeg" if reference.suffix.lower() in (".jpg",".jpeg") else "image/png")},data={"model":"gpt-image-1-mini","prompt":prompt,"size":"1024x1536","quality":"low","output_format":"jpeg"},timeout=240),"Image generation")
-        image = base64.b64decode(result["data"][0]["b64_json"])
+    outfits = ["pastel cotton blouse","simple floral dress","light blue casual top","soft pink linen shirt","cream kurta","lavender sundress","sage green blouse","white cotton dress"]
+    scenes = ["sunlit veranda with tea","garden in morning sunlight","bright window with flowers","Sri Lankan beach at sunrise","quiet lakeside path","flower market","cafe courtyard","tea estate viewpoint","rainy window with a cup of tea"] if slot=="morning" else ["warm bedside lamp","cozy reading nook","quiet balcony at dusk","rainy evening cafe","sunset beach","garden lanterns","veranda under the stars","quiet living room with a book"]
+    def make_portrait(outfit, scene):
+        prompt = f"Create a new natural portrait of the same fictional adult Sri Lankan woman as the supplied AI portrait. Preserve recognizable facial identity, age and features. Wearing {outfit}, in a {scene}, realistic lighting and candid expression. Modest everyday styling, no text, no logos. A distinct composition from the reference."
+        if key:
+            with reference.open("rb") as f:
+                result = checked(requests.post("https://api.openai.com/v1/images/edits",headers={"Authorization":"Bearer "+key},files={"image":(reference.name,f,"image/jpeg" if reference.suffix.lower() in (".jpg",".jpeg") else "image/png")},data={"model":"gpt-image-1-mini","prompt":prompt,"size":"1024x1536","quality":"low","output_format":"jpeg"},timeout=240),"Image generation")
+            return base64.b64decode(result["data"][0]["b64_json"])
+        else:
+            from free_image import generate
+            return generate(reference, outfit, scene, rng.randrange(2**32))
+    if kind == 'reel':
+        portraits = [make_portrait(o, s) for o,s in zip(rng.sample(outfits,3),rng.sample(scenes,3))]
+        image = portraits[0]
     else:
-        from free_image import generate
-        image = generate(reference, outfit, scene, rng.randrange(2**32))
+        image = make_portrait(rng.choice(outfits),rng.choice(scenes))
 
 if not image.startswith(b"\xff\xd8"):
     raise SystemExit("Expected JPEG image; refusing upload.")
 if kind == "reel":
     with tempfile.TemporaryDirectory() as tmp:
-        src = pathlib.Path(tmp)/"portrait.jpg"
         out = pathlib.Path(tmp)/"reel.mp4"
-        src.write_bytes(image)
-        subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-loop","1","-i",str(src),"-f","lavfi","-i","anullsrc=r=44100:cl=stereo","-vf","scale=2160:3840:force_original_aspect_ratio=increase,crop=2160:3840,zoompan=z='min(zoom+0.0005,1.12)':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=1080x1920:fps=30,format=yuv420p","-t","12","-c:v","libx264","-preset","fast","-c:a","aac","-movflags","+faststart",str(out)],check=True)
+        from reel_style import render
+        if "portraits" not in globals():
+            raise SystemExit("Reels require three new distinct images")
+        message = caption.split("\n\n")[1]
+        parts = [s.strip()+"." for s in message.split(".") if s.strip()]
+        lines = [parts[0], parts[1] if len(parts)>1 else "ආදරේ හිතට දැනෙන දෙයක්.", "ආදරෙන්, සඳලි"]
+        render(portraits, lines, out, rng.randrange(2**32))
         endpoint = graph+"/"+page+"/video_reels"
         start = checked(requests.post(endpoint,headers=headers,data={"upload_phase":"start"},timeout=30),"Reel session")
         video_id = start["video_id"]
