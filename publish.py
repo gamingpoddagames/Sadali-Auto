@@ -37,7 +37,7 @@ if os.getenv("SADALI_PUBLISH_ENABLED") != "true" or os.getenv("SADALI_TEST") == 
     print("Preflight only. No image charges or publishing.")
     sys.exit(0)
 kind = os.getenv("SADALI_KIND", "photo")
-caption += "\n🎬" if kind == "reel" else ""
+caption += "\n" + ("#SadaliReel" if kind == "reel" else "#SadaliPhoto")
 posts = checked(requests.get(graph+"/"+page+"/published_posts", headers=headers, params={"fields":"id,message,created_time","limit":30},timeout=30),"Facebook duplicate check")
 for post in posts.get("data",[]):
     msg = post.get("message","")
@@ -64,8 +64,8 @@ else:
         reference = uploaded
     if not reference.is_file():
         raise SystemExit("Upload assets/reference.png first.")
-    outfit = rng.choice(["pastel cotton blouse","simple floral dress","light blue casual top","soft pink linen shirt","cream kurta"])
-    scene = rng.choice(["sunlit veranda with tea","garden in morning sunlight","bright window with flowers"] if slot=="morning" else ["warm bedside lamp","cozy reading nook","quiet balcony at dusk"])
+    outfit = rng.choice(["pastel cotton blouse","simple floral dress","light blue casual top","soft pink linen shirt","cream kurta","lavender sundress","sage green blouse","white cotton dress"])
+    scene = rng.choice(["sunlit veranda with tea","garden in morning sunlight","bright window with flowers","Sri Lankan beach at sunrise","quiet lakeside path","flower market","cafe courtyard","tea estate viewpoint","rainy window with a cup of tea"] if slot=="morning" else ["warm bedside lamp","cozy reading nook","quiet balcony at dusk","rainy evening cafe","sunset beach","garden lanterns","veranda under the stars","quiet living room with a book"])
     prompt = f"Create a new natural portrait of the same fictional adult Sri Lankan woman as the supplied AI portrait. Preserve recognizable facial identity, age and features. Wearing {outfit}, in a {scene}, realistic lighting and candid expression. Modest everyday styling, no text, no logos. A distinct composition from the reference."
     with reference.open("rb") as f:
         result = checked(requests.post("https://api.openai.com/v1/images/edits",headers={"Authorization":"Bearer "+key},files={"image":(reference.name,f,"image/jpeg" if reference.suffix.lower() in (".jpg",".jpeg") else "image/png")},data={"model":"gpt-image-1-mini","prompt":prompt,"size":"1024x1536","quality":"low","output_format":"jpeg"},timeout=240),"Image generation")
