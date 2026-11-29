@@ -30,7 +30,7 @@ if not page.isdecimal():
 graph = "https://graph.facebook.com/v23.0"
 headers = {"Authorization": "Bearer " + token}
 me = checked(requests.get(graph+"/me", headers=headers, params={"fields":"id,name"}, timeout=30), "Facebook identity")
-if str(me.get("id")) != page or "sadali" not in me.get("name","").casefold():
+if page != "1431233010080401" or str(me.get("id")) != page or me.get("name","").strip().casefold() not in ("sadali", "සඳලි", "sandali"):
     raise SystemExit("Page identity mismatch; refusing to post.")
 print("Verified Sadali Page identity.")
 if os.getenv("SADALI_PUBLISH_ENABLED") != "true" or os.getenv("SADALI_TEST") == "true":
