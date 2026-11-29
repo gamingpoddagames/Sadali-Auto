@@ -58,7 +58,7 @@ if os.getenv("SADALI_FIRST_POST") == "true" and kind == "photo":
 elif photo.is_file():
     image = photo.read_bytes()
 else:
-    key = required("OPENAI_API_KEY")
+    key = os.getenv("OPENAI_API_KEY", "").strip()
     reference = pathlib.Path("assets/reference.png")
     if not reference.is_file():
         reference = uploaded
@@ -67,9 +67,14 @@ else:
     outfit = rng.choice(["pastel cotton blouse","simple floral dress","light blue casual top","soft pink linen shirt","cream kurta","lavender sundress","sage green blouse","white cotton dress"])
     scene = rng.choice(["sunlit veranda with tea","garden in morning sunlight","bright window with flowers","Sri Lankan beach at sunrise","quiet lakeside path","flower market","cafe courtyard","tea estate viewpoint","rainy window with a cup of tea"] if slot=="morning" else ["warm bedside lamp","cozy reading nook","quiet balcony at dusk","rainy evening cafe","sunset beach","garden lanterns","veranda under the stars","quiet living room with a book"])
     prompt = f"Create a new natural portrait of the same fictional adult Sri Lankan woman as the supplied AI portrait. Preserve recognizable facial identity, age and features. Wearing {outfit}, in a {scene}, realistic lighting and candid expression. Modest everyday styling, no text, no logos. A distinct composition from the reference."
-    with reference.open("rb") as f:
-        result = checked(requests.post("https://api.openai.com/v1/images/edits",headers={"Authorization":"Bearer "+key},files={"image":(reference.name,f,"image/jpeg" if reference.suffix.lower() in (".jpg",".jpeg") else "image/png")},data={"model":"gpt-image-1-mini","prompt":prompt,"size":"1024x1536","quality":"low","output_format":"jpeg"},timeout=240),"Image generation")
-    image = base64.b64decode(result["data"][0]["b64_json"])
+    if key:
+        with reference.open("rb") as f:
+            result = checked(requests.post("https://api.openai.com/v1/images/edits",headers={"Authorization":"Bearer "+key},files={"image":(reference.name,f,"image/jpeg" if reference.suffix.lower() in (".jpg",".jpeg") else "image/png")},data={"model":"gpt-image-1-mini","prompt":prompt,"size":"1024x1536","quality":"low","output_format":"jpeg"},timeout=240),"Image generation")
+        image = base64.b64decode(result["data"][0]["b64_json"])
+    else:
+        from free_image import generate
+        image = generate(reference, outfit, scene, rng.randrange(2**32))
+
 if not image.startswith(b"\xff\xd8"):
     raise SystemExit("Expected JPEG image; refusing upload.")
 if kind == "reel":
