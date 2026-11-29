@@ -1,0 +1,40 @@
+name: Sadali Morning and Night
+on:
+  schedule:
+    - cron: '0 1 * * *'
+    - cron: '0 16 * * *'
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: Post type
+        type: choice
+        options: [morning, night]
+        default: morning
+      test_only:
+        description: Verify Page identity without publishing
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: sadali-publishing
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
+      FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      SADALI_PUBLISH_ENABLED: ${{ vars.SADALI_PUBLISH_ENABLED }}
+      SADALI_SLOT: ${{ github.event_name == 'schedule' && (github.event.schedule == '0 1 * * *' && 'morning' || 'night') || inputs.slot }}
+      SADALI_TEST: ${{ github.event_name == 'workflow_dispatch' && inputs.test_only && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests==2.32.5
+      - run: python -m py_compile publish.py
+      - run: python publish.py
