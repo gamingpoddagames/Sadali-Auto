@@ -35,9 +35,10 @@ jobs:
       FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       SADALI_PUBLISH_ENABLED: ${{ vars.SADALI_PUBLISH_ENABLED || 'true' }}
+      SADALI_WINDOW: ${{ github.event_name == 'push' && github.event.head_commit.message == 'Publish fresh Sadali post now' && github.run_id || '' }}
       SADALI_SLOT: ${{ inputs.slot }}
       SADALI_KIND: ${{ inputs.kind || 'photo' }}
-      SADALI_TEST: ${{ ((github.event_name == 'push' && github.event.head_commit.message != 'Publish Sadali new post reel and story now') || (github.event_name == 'workflow_dispatch' && inputs.test_only)) && 'true' || 'false' }}
+      SADALI_TEST: ${{ ((github.event_name == 'push' && github.event.head_commit.message != 'Publish Sadali new post reel and story now' && github.event.head_commit.message != 'Publish fresh Sadali post now') || (github.event_name == 'workflow_dispatch' && inputs.test_only)) && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -48,10 +49,10 @@ jobs:
       - run: python -m py_compile publish.py background_style.py reel_style.py
       - run: python -c "from background_style import create; assert create(['ආදරෙයි'], 123).startswith(bytes([255,216]))"
       - name: Publish selected content
-        if: github.event_name == 'workflow_dispatch' || env.SADALI_TEST == 'true'
+        if: github.event_name == 'workflow_dispatch' || env.SADALI_TEST == 'true' || github.event.head_commit.message == 'Publish fresh Sadali post now'
         run: python publish.py
       - name: Publish scheduled or requested batch
-        if: github.event_name != 'workflow_dispatch' && env.SADALI_TEST != 'true'
+        if: github.event_name != 'workflow_dispatch' && env.SADALI_TEST != 'true' && github.event.head_commit.message != 'Publish fresh Sadali post now'
         shell: bash
         run: |
           result=0
