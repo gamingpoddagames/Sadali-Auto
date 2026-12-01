@@ -44,6 +44,8 @@ def create(lines, seed, vertical=False):
             d.text((w//2,y),row,font=font,anchor="mt",fill="#fff5ef",stroke_width=1,stroke_fill="#503347")
             y+=86
     d.text((w//2,int(h*.87)),"සඳලි",font=brand,anchor="mm",fill="#ffe6dd")
+    follow=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",68)
+    d.text((w//2,int(h*.78)),"Follow",font=follow,anchor="mm",fill="#ffffff")
     buf=io.BytesIO()
     im.convert("RGB").save(buf,format="JPEG",quality=93)
     return buf.getvalue()
