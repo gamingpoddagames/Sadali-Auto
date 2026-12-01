@@ -1,32 +1,39 @@
-name: Sadali TikTok Reels
+name: Sadali TikTok Reels (Buffer)
 on:
   schedule:
     - cron: '22 3,12 * * *'
   workflow_dispatch:
+  push:
+    paths:
+      - 'sadali_buffer_publish.py'
+      - '.github/workflows/sadali-tiktok.yml'
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: sadali-tiktok
   cancel-in-progress: false
 jobs:
   publish:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     env:
-      TIKTOK_ACCESS_TOKEN: ${{ secrets.TIKTOK_ACCESS_TOKEN }}
-      TIKTOK_PUBLISH_ENABLED: ${{ vars.TIKTOK_PUBLISH_ENABLED || 'false' }}
+      GH_TOKEN: ${{ github.token }}
+      SADALI_BUFFER_API_KEY: ${{ secrets.SADALI_BUFFER_API_KEY }}
+      SADALI_BUFFER_PUBLISH_ENABLED: 'true'
       SADALI_TRACK_IMAGES: 'false'
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install requests==2.32.5 pillow
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
-      - run: python -m py_compile tiktok_publish.py reel_style.py background_style.py
-      - name: TikTok publishing
-        if: env.TIKTOK_ACCESS_TOKEN != ''
-        run: python tiktok_publish.py
-      - name: TikTok account not connected
-        if: env.TIKTOK_ACCESS_TOKEN == ''
-        run: echo 'TikTok OAuth access token not configured. No publication attempted.'
+      - name: Install renderer
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-dejavu-core
+          python -m pip install requests==2.32.5 pillow
+      - name: Validate publisher
+        run: python -m py_compile sadali_buffer_publish.py scripts/buffer_tiktok_check.py reel_style.py background_style.py
+      - name: Create and submit original Sadali TikTok reel through Buffer
+        run: python sadali_buffer_publish.py
