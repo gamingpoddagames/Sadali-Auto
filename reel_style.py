@@ -1,37 +1,55 @@
-import pathlib, subprocess, random, hashlib
+"""One-photo side-panel vertical Sadali reel with animated long Sinhala love messages."""
+import io
+import pathlib
+import random
+import subprocess
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
+FONT = "/usr/share/fonts/truetype/noto/NotoSansSinhala-Regular.ttf"
 def render(images, lines, out, seed):
-    if len(images) != 3 or len({hashlib.sha256(x).digest() for x in images}) != 3:
-        raise ValueError("Three distinct portraits required")
+    if len(images) != 1:
+        raise ValueError("Sadali reel requires exactly ONE photo")
     folder = pathlib.Path(out).parent
     rng = random.Random(seed)
-    palettes = [("FFFFFF","6A274D"),("FFF0B5","48335E"),("FFFFFF","19545B"),("FFD9E8","51313C")]
-    rng.shuffle(palettes)
-    clips = []
-    for i, (img, line) in enumerate(zip(images, lines)):
-        src = folder / f"scene{i}.jpg"
-        src.write_bytes(img)
-        fg,bg = palettes[i]
-        words = line.split()
-        rows = []
-        row = ""
-        for word in words:
-            if row and len(row+" "+word)>26:
-                rows.append(row); row=word
-            else:
-                row=(row+" "+word).strip()
-        if row: rows.append(row)
-        # ASS supports shaped Sinhala via libass/HarfBuzz and Noto Sans Sinhala.
-        ass = folder / f"scene{i}.ass"
-        def bgr(h): return h[4:6]+h[2:4]+h[:2]
-        body = r"{\an5\move(540,1090,540,960,0,650)\fad(450,600)}"+r"\N".join(rows)
-        ass.write_text("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nWrapStyle: 0\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Love,Noto Sans Sinhala,56,&H00"+bgr(fg)+",&H00FFFFFF,&H38"+bgr(bg)+",&H50"+bgr(bg)+",-1,0,0,0,100,100,0,0,3,18,0,5,90,90,90,1\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.30,0:00:04.80,Love,,0,0,0,,"+body+"\n",encoding="utf-8")
-        clip = folder / f"clip{i}.mp4"
-        zoom = "min(zoom+0.0008,1.12)" if i%2==0 else "if(eq(on,0),1.12,max(1.0,zoom-0.0008))"
-        pan_y = "(ih-ih/zoom)*(1-on/149)" if i%2==0 else "(ih-ih/zoom)*on/149"
-        vf = f"scale=2160:3840:force_original_aspect_ratio=increase,crop=2160:3840,zoompan=z='{zoom}':x='iw/2-iw/zoom/2':y='{pan_y}':d=1:s=1080x1920:fps=30,eq=saturation=1.07,ass={ass.name},fade=t=in:st=0:d=0.3,fade=t=out:st=4.7:d=0.3,format=yuv420p"
-        subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-loop","1","-i",str(src),"-f","lavfi","-i","anullsrc=r=44100:cl=stereo","-vf",vf,"-t","5","-c:v","libx264","-preset","veryfast","-c:a","aac",str(clip)],cwd=folder,check=True)
+    photo = Image.open(io.BytesIO(images[0])).convert("RGB")
+    w,h = 1080,1920
+    bg = Image.new("RGB",(w,h),rng.choice([(37,20,55),(24,38,65),(54,26,51)]))
+    # Image occupies the left-hand side; long text is on the right.
+    pw = 430
+    photo = photo.resize((pw,h),Image.Resampling.LANCZOS)
+    bg.paste(photo,(0,0))
+    overlay=Image.new("RGBA",(w,h),(0,0,0,0))
+    od=ImageDraw.Draw(overlay)
+    od.rectangle((pw-18,0,w,h),fill=(22,15,35,110))
+    bg=Image.alpha_composite(bg.convert("RGBA"),overlay).convert("RGB")
+    font=ImageFont.truetype(FONT,43)
+    small=ImageFont.truetype(FONT,38)
+    def wrap(draw,text):
+        rows=[]; current=""
+        for word in text.split():
+            candidate=(current+" "+word).strip()
+            if current and draw.textbbox((0,0),candidate,font=font)[2]>w-pw-105:
+                rows.append(current);current=word
+            else:current=candidate
+        if current:rows.append(current)
+        return rows
+    chunks=[lines[0]+" "+lines[1],lines[2]] if len(lines)>=3 else [" ".join(lines)]
+    clips=[]
+    for idx,chunk in enumerate(chunks):
+        frame=bg.copy()
+        d=ImageDraw.Draw(frame)
+        rows=wrap(d,chunk)
+        step=76
+        top=max(310,(h-len(rows)*step)//2)
+        for j,row in enumerate(rows):
+            d.text((pw+40,top+j*step),row,font=font,fill="#FFF3F6",stroke_width=1,stroke_fill="#37253A")
+        d.text((pw+45,1650),"සඳලි",font=small,fill="#FFD4E3")
+        framepath=folder/f"sadali-reel-{idx}.jpg"
+        frame.save(framepath,quality=93)
+        clip=folder/f"sadali-reel-{idx}.mp4"
+        duration=9 if idx==0 else 7
+        subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-loop","1","-i",str(framepath),"-f","lavfi","-i","anullsrc=r=44100:cl=stereo","-vf",f"fade=t=in:st=0:d=0.6,fade=t=out:st={duration-0.6}:d=0.6,format=yuv420p","-t",str(duration),"-r","30","-c:v","libx264","-preset","veryfast","-c:a","aac","-shortest",str(clip)],check=True)
         clips.append(clip)
-    listing=folder/"concat.txt"
-    listing.write_text("".join("file '"+p.name+"'\n" for p in clips))
+    listing=folder/"sadali-reel-concat.txt"
+    listing.write_text("".join("file '"+x.name+"'\n" for x in clips))
     subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-f","concat","-safe","0","-i",str(listing),"-c","copy","-movflags","+faststart",str(out)],check=True)
