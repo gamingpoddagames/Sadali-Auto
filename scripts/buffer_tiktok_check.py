@@ -4,7 +4,7 @@ from urllib.parse import urlparse
 import requests
 
 ENDPOINT = "https://api.buffer.com"
-EXPECTED = os.environ["EXPECTED_TIKTOK_HANDLE"].strip().lstrip("@").lower()
+EXPECTED = os.environ.get("EXPECTED_TIKTOK_HANDLE", "sadalee1").strip().lstrip("@").lower()
 
 def gql(key, query, variables=None):
     response = requests.post(ENDPOINT, headers={"Authorization": "Bearer " + key}, json={"query": query, "variables": variables or {}}, timeout=35)
