@@ -1,10 +1,9 @@
-name: Sadali Morning and Night
+name: Sadali Love Content
 on:
   schedule:
-    - cron: '0 1 * * *'
-    - cron: '0 16 * * *'
-    - cron: '30 1 * * *'
-    - cron: '30 16 * * *'
+    - cron: '0 1,4,7,10,13,16 * * *'
+    - cron: '15 1,7,13,16 * * *'
+    - cron: '30 1,4,7,10,13,16 * * *'
   push:
     branches: [main]
     paths: ['.github/workflows/sadali.yml', 'publish.py']
@@ -18,7 +17,7 @@ on:
       kind:
         description: Content type
         type: choice
-        options: [photo, reel]
+        options: [photo, reel, story]
         default: photo
       test_only:
         description: Verify Page identity without publishing
@@ -38,22 +37,16 @@ jobs:
       FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       SADALI_PUBLISH_ENABLED: ${{ vars.SADALI_PUBLISH_ENABLED || 'true' }}
-      SADALI_SLOT: ${{ github.event_name == 'schedule' && ((github.event.schedule == '0 1 * * *' || github.event.schedule == '30 1 * * *') && 'morning' || 'night') || inputs.slot }}
-      SADALI_KIND: ${{ (github.event_name == 'push' && github.event.head_commit.message == 'Publish new Sadali reel now' && 'reel') || (github.event_name == 'schedule' && (startsWith(github.event.schedule, '30 ') && 'reel' || 'photo')) || inputs.kind || 'photo' }}
-      SADALI_EXTRA_REEL: ${{ github.event_name == 'push' && github.event.head_commit.message == 'Publish new Sadali reel now' && 'true' || 'false' }}
-      SADALI_FIRST_POST: ${{ github.event_name == 'push' && github.event.head_commit.message == 'Publish authorized first Sadali photo now' && 'true' || 'false' }}
-      SADALI_TEST: ${{ ((github.event_name == 'push' && github.event.head_commit.message != 'Publish authorized first Sadali photo now' && github.event.head_commit.message != 'Publish new Sadali reel now') || (github.event_name == 'workflow_dispatch' && inputs.test_only)) && 'true' || 'false' }}
+      SADALI_SLOT: ${{ inputs.slot }}
+      SADALI_KIND: ${{ github.event_name == 'schedule' && (startsWith(github.event.schedule, '15 ') && 'reel' || startsWith(github.event.schedule, '30 ') && 'story' || 'photo') || inputs.kind || 'photo' }}
+      SADALI_TEST: ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.test_only)) && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install requests==2.32.5
+      - run: pip install requests==2.32.5 pillow
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
-      - name: Install free image generation dependencies
-        if: env.SADALI_TEST != 'true' && env.OPENAI_API_KEY == '' && env.SADALI_FIRST_POST != 'true'
-        run: |
-          pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
-          pip install diffusers==0.35.2 transformers==4.56.2 accelerate==1.10.1 pillow safetensors
-      - run: python -m py_compile publish.py free_image.py reel_style.py
+      - run: python -m py_compile publish.py background_style.py reel_style.py
+      - run: python -c "from background_style import create; assert create(['ආදරෙයි'], 123).startswith(bytes([255,216]))"
       - run: python publish.py
