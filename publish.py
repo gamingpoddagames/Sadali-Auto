@@ -40,7 +40,7 @@ print("Verified Sadali Page identity.")
 if os.getenv("SADALI_PUBLISH_ENABLED") != "true" or os.getenv("SADALI_TEST") == "true":
     print("Preflight only. No image charges or publishing.")
     sys.exit(0)
-if kind not in ("photo", "reel", "story"):
+if kind not in ("photo", "reel", "story", "album"):
     raise SystemExit("Invalid content kind")
 caption += "\n#Sadali" + kind.title() + " #S" + day.replace("-", "") + slot_id.replace(":", "")
 posts = checked(requests.get(graph+"/"+page+"/published_posts", headers=headers, params={"fields":"id,message,created_time","limit":100},timeout=30),"Facebook duplicate check")
@@ -55,12 +55,24 @@ from background_style import create
 portraits = [create([], rng.randrange(2**32), True) for _ in range(3)] if kind == "reel" else []
 image = portraits[0] if portraits else create(lines, rng.randrange(2**32), kind == "story")
 if kind == "story":
-    image = create(lines, rng.randrange(2**32), True)
     upload = checked(requests.post(graph+"/"+page+"/photos",headers=headers,files={"source":("story.jpg",image,"image/jpeg")},data={"published":"false"},timeout=90),"Story photo upload")
     result = checked(requests.post(graph+"/"+page+"/photo_stories",headers=headers,data={"photo_id":upload["id"]},timeout=90),"Story publication")
     if not (result.get("success") or result.get("post_id") or result.get("id")):
         raise SystemExit("Story not confirmed")
     print("Story publication accepted"); sys.exit(0)
+if kind == "album":
+    images = [image] + [create(lines, rng.randrange(2**32), False) for _ in range(2)]
+    media = []
+    import json
+    for data in images:
+        uploaded = checked(requests.post(graph+"/"+page+"/photos", headers=headers, files={"source":("sadali.jpg",data,"image/jpeg")}, data={"published":"false"}, timeout=90), "Album photo upload")
+        media.append({"media_fbid":uploaded["id"]})
+    payload = {"message":caption}
+    for i, item in enumerate(media):
+        payload[f"attached_media[{i}]"] = json.dumps(item)
+    result = checked(requests.post(graph+"/"+page+"/feed",headers=headers,data=payload,timeout=90),"Three photo post")
+    if not result.get("id"): raise SystemExit("Album not confirmed")
+    print("Published three photo post:",result["id"]); sys.exit(0)
 if not image.startswith(b"\xff\xd8"):
     raise SystemExit("Expected JPEG image; refusing upload.")
 if kind == "reel":
