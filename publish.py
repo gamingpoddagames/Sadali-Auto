@@ -55,7 +55,7 @@ for post in posts.get("data", []):
         lines[1] = rng.choice([x for x in thoughts if x != lines[1]])
         caption = "\n".join(lines) + "\n\n— සඳලි 🤍\nFollow\n" + caption.splitlines()[-1]
 from background_style import create
-portraits = [create([], rng.randrange(2**32), True) for _ in range(3)] if kind == "reel" else []
+portraits = [create([], rng.randrange(2**32), True)] if kind == "reel" else []
 image = portraits[0] if portraits else create(lines, rng.randrange(2**32), kind == "story")
 if kind == "story":
     upload = checked(requests.post(graph+"/"+page+"/photos",headers=headers,files={"source":("story.jpg",image,"image/jpeg")},data={"published":"false"},timeout=90),"Story photo upload")
@@ -64,7 +64,7 @@ if kind == "story":
         raise SystemExit("Story not confirmed")
     print("Story publication accepted"); sys.exit(0)
 if kind == "album":
-    images = [image] + [create(lines, rng.randrange(2**32), False) for _ in range(2)]
+    images = [create([], rng.randrange(2**32), False) for _ in range(3)]
     media = []
     import json
     for data in images:
@@ -83,7 +83,7 @@ if kind == "reel":
         out = pathlib.Path(tmp)/"reel.mp4"
         from reel_style import render
         if "portraits" not in globals():
-            raise SystemExit("Reels require three new distinct images")
+            raise SystemExit("Reels require one photo")
         render(portraits, lines, out, rng.randrange(2**32))
         endpoint = graph+"/"+page+"/video_reels"
         start = checked(requests.post(endpoint,headers=headers,data={"upload_phase":"start"},timeout=30),"Reel session")
