@@ -1,0 +1,28 @@
+name: Sadali Publishing Watchdog
+on:
+  schedule:
+    - cron: '42 * * * *'
+  workflow_dispatch:
+  workflow_run:
+    workflows:
+      - Sadali Love Content
+      - Sadali TikTok Reels (Buffer)
+    types: [completed]
+permissions:
+  actions: write
+  issues: write
+  contents: read
+concurrency:
+  group: sadali-watchdog
+  cancel-in-progress: false
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Detect failures, safely retry pre-publish failures, and report unresolved problems
+        run: python scripts/sadali_watchdog.py
