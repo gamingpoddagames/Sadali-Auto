@@ -107,14 +107,14 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         folder = pathlib.Path(tmp)
         images = []
-        for _ in range(3):
+        for _ in range(1):
             for _attempt in range(8):
                 picture = create([], rng.randrange(2**32), True)
                 if hashlib.sha256(picture).digest() not in {hashlib.sha256(x).digest() for x in images}:
                     images.append(picture)
                     break
             else:
-                raise RuntimeError("Unable to generate three distinct backgrounds")
+                raise RuntimeError("Unable to generate a unique reel photo")
         movie = folder / "sadali.mp4"
         render(images, lines, movie, rng.randrange(2**32))
         # Buffer fetches the video from a public GitHub release URL.
