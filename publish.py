@@ -26,7 +26,7 @@ openers = ["මගේ ළමයෝ,", "මගේ ආදරේ,", "දන්න�
 thoughts = ["ඔයාගේ හිනාව දකිද්දී මගේ දවසම ලස්සන වෙනවා.", "කොච්චර දුරින් හිටියත් මගේ හිත තියෙන්නේ ඔයා ළඟ.", "මට ඕනෑ ඔයා එක්ක පුංචි පුංචි මතක ගොඩක් හදාගන්න.", "ඔයා මහන්සි වෙලා ඉන්න දවසක මගේ උරහිසට හේත්තු වෙන්න.", "ඔයාගේ හඬ ඇහෙද්දී මගේ හිතට පුදුම සැනසීමක් දැනෙනවා.", "හැමදාම ඔයා එක්ක එකම විදිහට හිනා වෙන්න මම ආසයි.", "ඔයා ළඟ ඉන්නකොට වෙලාව යනවා දැනෙන්නේවත් නෑ.", "මගේ හිතේ ලස්සනම තැන ඔයාටයි.", "ඔයා එක්ක වැස්සේ ඇවිදින්න මට හරි ආසයි.", "ඔයාගේ පුංචි පණිවිඩයකටත් මගේ හිත හිනා වෙනවා."]
 closers = ["පරිස්සමින් ඉන්න හොඳද?", "ඔයාට ගොඩක් ආදරෙයි.", "හැමදාම සතුටින් ඉන්න.", "ඔයාගේ හිනාව මට හරි වටිනවා.", "ඉක්මනට හමුවෙමු.", "මගේ හිතේ ඔයාට හැමදාම ඉඩ තියෙනවා."]
 lines = [rng.choice(openers), rng.choice(thoughts), rng.choice(closers)]
-caption = "\n".join(lines) + "\n\n— සඳලි 🤍\nආදරේ දැනෙන යාළුවෙකුටත් මේ වදන් බෙදාගන්න. තවත් වදන් සඳහා සඳලි Follow කරන්න. #සඳලි #ආදරය"
+caption = "\n".join(lines) + "\n\n— සඳලි 🤍\nFollow"
 page = required("FACEBOOK_PAGE_ID")
 token = required("FACEBOOK_PAGE_ACCESS_TOKEN")
 if not page.isdecimal():
@@ -46,16 +46,15 @@ caption += "\n#Sadali" + kind.title() + " #S" + day.replace("-", "") + slot_id.r
 posts = checked(requests.get(graph+"/"+page+"/published_posts", headers=headers, params={"fields":"id,message,created_time","limit":100},timeout=30),"Facebook duplicate check")
 for post in posts.get("data", []):
     msg = post.get("message", "")
-    if msg == caption or caption.splitlines()[-1] in msg:
+    if msg == caption or caption.splitlines()[-1] == msg.split("\n")[-1]:
         print("Already published"); sys.exit(0)
     if "\n".join(lines) in msg:
         lines[1] = rng.choice([x for x in thoughts if x != lines[1]])
-        caption = "\n".join(lines) + "\n\n— සඳලි 🤍\nතවත් ආදර වදන් සඳහා සඳලි Follow කරන්න. යාළුවන්ටත් Share කරන්න.\n" + caption.splitlines()[-1]
+        caption = "\n".join(lines) + "\n\n— සඳලි 🤍\nFollow\n" + caption.splitlines()[-1]
 from background_style import create
 portraits = [create([], rng.randrange(2**32), True) for _ in range(3)] if kind == "reel" else []
 image = portraits[0] if portraits else create(lines, rng.randrange(2**32), kind == "story")
 if kind == "story":
-    lines.append("තවත් ආදර වදන් සඳහා සඳලි Follow කරන්න.")
     image = create(lines, rng.randrange(2**32), True)
     upload = checked(requests.post(graph+"/"+page+"/photos",headers=headers,files={"source":("story.jpg",image,"image/jpeg")},data={"published":"false"},timeout=90),"Story photo upload")
     result = checked(requests.post(graph+"/"+page+"/photo_stories",headers=headers,data={"photo_id":upload["id"]},timeout=90),"Story publication")
