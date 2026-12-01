@@ -82,7 +82,7 @@ def main():
         raise SystemExit("Missing SADALI_BUFFER_API_KEY. No TikTok post attempted.")
     channel = channel_for(key)
     now = datetime.datetime.now(ZoneInfo("Asia/Colombo"))
-    slot = "morning" if now.hour < 12 else "evening"
+    slot = "morning" if now.hour < 12 else "night"
     day = now.date().isoformat()
     tag = "sadali-tiktok-" + day[:7]
     prefix = "SADALI-" + day + "-" + slot
@@ -101,16 +101,9 @@ def main():
     if os.environ.get("SADALI_BUFFER_PUBLISH_ENABLED", "false").lower() != "true":
         print("Channel verified, but SADALI_BUFFER_PUBLISH_ENABLED is not true; no post attempted")
         return
+    from sadali_shared_content import reel_lines
+    lines = reel_lines(day, slot)
     rng = random.Random(prefix)
-    phrases = [
-        "ඔයා මගේ හිතට හරිම ළඟයි.",
-        "ඔයාගේ හිනාව මගේ දවස ලස්සන කරනවා.",
-        "දුරින් හිටියත් මගේ ආදරේ අඩු වෙන්නේ නැහැ.",
-        "ඔයා එක්ක ගෙවන හැම මොහොතක්ම මට වටිනවා.",
-        "මගේ පුංචි සතුට ඔයා.",
-        "මගේ හිත නතර වෙන්නේ ඔයා ළඟ."
-    ]
-    lines = ["මගේ ආදරේ,", rng.choice(phrases), "පරිස්සමින් ඉන්න. ආදරෙයි."]
     with tempfile.TemporaryDirectory() as tmp:
         folder = pathlib.Path(tmp)
         images = []
