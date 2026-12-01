@@ -7,4 +7,4 @@ CLOSERS = ["පරිස්සමින් ඉන්න හොඳද?", "ඔය�
 
 def reel_lines(day, slot):
     rng = random.Random(day + slot + "sadali-reel-shared-v1")
-    return [rng.choice(OPENERS), rng.choice(THOUGHTS), rng.choice(CLOSERS)]
+    return [rng.choice(OPENERS), rng.choice(THOUGHTS) + " " + rng.choice([x for x in THOUGHTS if x != rng.choice(THOUGHTS)]), rng.choice(CLOSERS) + " " + rng.choice(THOUGHTS)]
