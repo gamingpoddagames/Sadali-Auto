@@ -27,6 +27,7 @@ thoughts = ["ඔයාගේ හිනාව දකිද්දී මගේ ද
 closers = ["පරිස්සමින් ඉන්න හොඳද?", "ඔයාට ගොඩක් ආදරෙයි.", "හැමදාම සතුටින් ඉන්න.", "ඔයාගේ හිනාව මට හරි වටිනවා.", "ඉක්මනට හමුවෙමු.", "මගේ හිතේ ඔයාට හැමදාම ඉඩ තියෙනවා."]
 lines = [rng.choice(openers), rng.choice(thoughts), rng.choice(closers)]
 if kind == "reel":
+    # Keep the Facebook reel wording aligned with Sadali TikTok.
     from sadali_shared_content import reel_lines
     lines = reel_lines(day, slot)
 caption = "\n".join(lines) + "\n\n— සඳලි 🤍\nFollow"
