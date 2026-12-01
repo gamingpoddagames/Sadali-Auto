@@ -1,0 +1,32 @@
+name: Sadali TikTok Reels
+on:
+  schedule:
+    - cron: '22 3,12 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sadali-tiktok
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TIKTOK_ACCESS_TOKEN: ${{ secrets.TIKTOK_ACCESS_TOKEN }}
+      TIKTOK_PUBLISH_ENABLED: ${{ vars.TIKTOK_PUBLISH_ENABLED || 'false' }}
+      SADALI_TRACK_IMAGES: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests==2.32.5 pillow
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
+      - run: python -m py_compile tiktok_publish.py reel_style.py background_style.py
+      - name: TikTok publishing
+        if: env.TIKTOK_ACCESS_TOKEN != ''
+        run: python tiktok_publish.py
+      - name: TikTok account not connected
+        if: env.TIKTOK_ACCESS_TOKEN == ''
+        run: echo 'TikTok OAuth access token not configured. No publication attempted.'
