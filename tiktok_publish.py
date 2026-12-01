@@ -17,6 +17,10 @@ def api(path, payload):
         raise RuntimeError("TikTok API error: "+str(body["error"].get("code")))
     return body.get("data",{})
 creator = api("/post/publish/creator_info/query/",{})
+expected_username = os.environ.get("TIKTOK_EXPECTED_USERNAME","sadalee1").lstrip("@").lower()
+actual_username = str(creator.get("creator_username","")).lstrip("@").lower()
+if actual_username != expected_username:
+    raise SystemExit("TikTok account mismatch: expected @"+expected_username+"; refusing publication")
 options = creator.get("privacy_level_options",[])
 if "PUBLIC_TO_EVERYONE" not in options:
     raise SystemExit("Public publishing not permitted for this TikTok account/app. No draft created.")
