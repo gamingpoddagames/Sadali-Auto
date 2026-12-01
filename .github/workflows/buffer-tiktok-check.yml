@@ -1,6 +1,9 @@
 name: Verify Sadali Buffer TikTok
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/buffer-tiktok-check.yml'
 permissions:
   contents: read
 jobs:
