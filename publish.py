@@ -19,10 +19,14 @@ if slot not in ("morning", "night"):
     raise SystemExit("Invalid slot")
 day = now.date().isoformat()
 rng = random.Random(day + slot + os.getenv("SADALI_KIND","photo"))
-morning = ["අදත් ලස්සනට හිනා වෙලා ඉන්න ළමයෝ.", "හිතට සැනසීමක් දැනෙන ලස්සන දවසක් වේවා.", "අද දවස ආදරෙන් පටන් ගමු.", "පුංචි හිනාවක් වුණත් කෙනෙකුගේ දවස ලස්සන කරනවා.", "උදේම ඔයාට ලස්සන පැතුමක්."]
-night = ["අද මහන්සි වුණ හිතට දැන් ටිකක් විවේක දෙන්න.", "හෙට අලුත් දවසක්. අද දුක හිතේ තියාගෙන නිදාගන්න එපා.", "හිත නිවෙන ලස්සන හීනයක් දකින්න.", "දවස අවසානයේ හිතට ඕනෑ පුංචි සැනසීමක්.", "අද දවස කොහොම ගෙවුණත් හෙට ගැන බලාපොරොත්තුවක් තියාගන්න."]
-love = ["ආදරේ කියන්නේ එකිනෙකා තේරුම් ගන්න එක.", "හිතට දැනෙන ආදරේ වචනවලට වඩා වටිනවා.", "ඔයාට ඔයා ගැනත් ආදරයක් තියෙන්න ඕනෑ.", "කෙනෙක් වෙනුවෙන් පුංචි වෙලාවක් වෙන් කරන එකත් ආදරයක්.", "හොඳ ආදරයක් හිතට බයක් නෙවෙයි සැනසීමක් ගේනවා.", "ආදරේ ලස්සන වෙන්නේ ගෞරවයත් එක්ක.", "අපි හැමෝටම හිතේ තියෙන දේ අහගෙන ඉන්න කෙනෙක් ඕනෑ."]
-caption = ("සුබ උදෑසනක්! ☀️" if slot == "morning" else "සුබ රාත්‍රියක්! 🌙") + "\n\n" + rng.choice(morning if slot == "morning" else night) + " " + rng.choice(love) + "\n\n— Sadali 🤍\nAI නිර්මාණය කළ ඡායාරූපයකි."
+kind = os.getenv("SADALI_KIND", "photo")
+slot_id = os.getenv("SADALI_WINDOW") or str(now.hour // 3)
+rng.seed(day + slot_id + kind)
+openers = ["මගේ ළමයෝ,", "මගේ ආදරේ,", "දන්නවද,", "ඔයාට කියන්න දෙයක් තියෙනවා.", "මගේ හිතේ නතර වුණු ඔයාට,"]
+thoughts = ["ඔයාගේ හිනාව දකිද්දී මගේ දවසම ලස්සන වෙනවා.", "කොච්චර දුරින් හිටියත් මගේ හිත තියෙන්නේ ඔයා ළඟ.", "මට ඕනෑ ඔයා එක්ක පුංචි පුංචි මතක ගොඩක් හදාගන්න.", "ඔයා මහන්සි වෙලා ඉන්න දවසක මගේ උරහිසට හේත්තු වෙන්න.", "ඔයාගේ හඬ ඇහෙද්දී මගේ හිතට පුදුම සැනසීමක් දැනෙනවා.", "හැමදාම ඔයා එක්ක එකම විදිහට හිනා වෙන්න මම ආසයි.", "ඔයා ළඟ ඉන්නකොට වෙලාව යනවා දැනෙන්නේවත් නෑ.", "මගේ හිතේ ලස්සනම තැන ඔයාටයි.", "ඔයා එක්ක වැස්සේ ඇවිදින්න මට හරි ආසයි.", "ඔයාගේ පුංචි පණිවිඩයකටත් මගේ හිත හිනා වෙනවා."]
+closers = ["පරිස්සමින් ඉන්න හොඳද?", "ඔයාට ගොඩක් ආදරෙයි.", "හැමදාම සතුටින් ඉන්න.", "ඔයාගේ හිනාව මට හරි වටිනවා.", "ඉක්මනට හමුවෙමු.", "මගේ හිතේ ඔයාට හැමදාම ඉඩ තියෙනවා."]
+lines = [rng.choice(openers), rng.choice(thoughts), rng.choice(closers)]
+caption = "\n".join(lines) + "\n\n— සඳලි 🤍\nආදරේ දැනෙන යාළුවෙකුටත් මේ වදන් බෙදාගන්න. තවත් වදන් සඳහා සඳලි Follow කරන්න. #සඳලි #ආදරය"
 page = required("FACEBOOK_PAGE_ID")
 token = required("FACEBOOK_PAGE_ACCESS_TOKEN")
 if not page.isdecimal():
@@ -36,54 +40,26 @@ print("Verified Sadali Page identity.")
 if os.getenv("SADALI_PUBLISH_ENABLED") != "true" or os.getenv("SADALI_TEST") == "true":
     print("Preflight only. No image charges or publishing.")
     sys.exit(0)
-kind = os.getenv("SADALI_KIND", "photo")
-if os.getenv("SADALI_EXTRA_REEL") == "true" and kind == "reel":
-    rng.seed(day + "animated-extra-reel-v1")
-    caption = "හිතට දැනෙන ආදරයක්... ❤️\n\nආදරේ කියන්නේ ළඟින් ඉන්න එක විතරක් නෙවෙයි. දුරින් හිටියත් හිතට දැනෙන එකයි.\n\n— Sadali 🤍\nAI නිර්මාණය කළ ඡායාරූපයකි."
-caption += "\n" + ("#SadaliReel" if kind == "reel" else "#SadaliPhoto")
-posts = checked(requests.get(graph+"/"+page+"/published_posts", headers=headers, params={"fields":"id,message,created_time","limit":30},timeout=30),"Facebook duplicate check")
-for post in posts.get("data",[]):
-    msg = post.get("message","")
-    created = datetime.datetime.fromisoformat(post["created_time"].replace("Z","+00:00")).astimezone(ZoneInfo("Asia/Colombo"))
-    if created.date() == now.date() and msg.startswith(caption.split("\n")[0]) and ((kind == "reel") == (msg.endswith("🎬") or msg.endswith("#SadaliReel"))):
-        print("Slot already published."); sys.exit(0)
-    if msg == caption:
-        raise SystemExit("Caption repeated; refusing duplicate.")
-kind = os.getenv("SADALI_KIND", "photo")
-if kind not in ("photo", "reel"):
+if kind not in ("photo", "reel", "story"):
     raise SystemExit("Invalid content kind")
-photo = pathlib.Path("photos") / slot / (day + ("-reel" if kind == "reel" else "") + ".jpg")
-uploaded = pathlib.Path("932342664_2170059693622999_3315160151307546011_n.jpg")
-if os.getenv("SADALI_FIRST_POST") == "true" and kind == "photo":
-    if not uploaded.is_file():
-        raise SystemExit("Uploaded photo missing")
-    image = uploaded.read_bytes()
-elif photo.is_file():
-    image = photo.read_bytes()
-else:
-    key = os.getenv("OPENAI_API_KEY", "").strip()
-    reference = pathlib.Path("assets/reference.png")
-    if not reference.is_file():
-        reference = uploaded
-    if not reference.is_file():
-        raise SystemExit("Upload assets/reference.png first.")
-    outfits = ["pastel cotton blouse","simple floral dress","light blue casual top","soft pink linen shirt","cream kurta","lavender sundress","sage green blouse","white cotton dress"]
-    scenes = ["sunlit veranda with tea","garden in morning sunlight","bright window with flowers","Sri Lankan beach at sunrise","quiet lakeside path","flower market","cafe courtyard","tea estate viewpoint","rainy window with a cup of tea"] if slot=="morning" else ["warm bedside lamp","cozy reading nook","quiet balcony at dusk","rainy evening cafe","sunset beach","garden lanterns","veranda under the stars","quiet living room with a book"]
-    def make_portrait(outfit, scene):
-        prompt = f"Create a new natural portrait of the same fictional adult Sri Lankan woman as the supplied AI portrait. Preserve recognizable facial identity, age and features. Wearing {outfit}, in a {scene}, realistic lighting and candid expression. Modest everyday styling, no text, no logos. A distinct composition from the reference."
-        if key:
-            with reference.open("rb") as f:
-                result = checked(requests.post("https://api.openai.com/v1/images/edits",headers={"Authorization":"Bearer "+key},files={"image":(reference.name,f,"image/jpeg" if reference.suffix.lower() in (".jpg",".jpeg") else "image/png")},data={"model":"gpt-image-1-mini","prompt":prompt,"size":"1024x1536","quality":"low","output_format":"jpeg"},timeout=240),"Image generation")
-            return base64.b64decode(result["data"][0]["b64_json"])
-        else:
-            from free_image import generate
-            return generate(reference, outfit, scene, rng.randrange(2**32))
-    if kind == 'reel':
-        portraits = [make_portrait(o, s) for o,s in zip(rng.sample(outfits,3),rng.sample(scenes,3))]
-        image = portraits[0]
-    else:
-        image = make_portrait(rng.choice(outfits),rng.choice(scenes))
-
+caption += "\n#Sadali" + kind.title() + " #S" + day.replace("-", "") + slot_id.replace(":", "")
+posts = checked(requests.get(graph+"/"+page+"/published_posts", headers=headers, params={"fields":"id,message,created_time","limit":100},timeout=30),"Facebook duplicate check")
+for post in posts.get("data", []):
+    msg = post.get("message", "")
+    if msg == caption or caption.splitlines()[-1] in msg:
+        print("Already published"); sys.exit(0)
+    if "\n".join(lines) in msg:
+        lines[1] = rng.choice([x for x in thoughts if x != lines[1]])
+        caption = "\n".join(lines) + "\n\n— සඳලි 🤍\nතවත් ආදර වදන් සඳහා සඳලි Follow කරන්න. යාළුවන්ටත් Share කරන්න.\n" + caption.splitlines()[-1]
+from background_style import create
+portraits = [create([], rng.randrange(2**32), True) for _ in range(3)] if kind == "reel" else []
+image = portraits[0] if portraits else create(lines, rng.randrange(2**32), kind == "story")
+if kind == "story":
+    upload = checked(requests.post(graph+"/"+page+"/photos",headers=headers,files={"source":("story.jpg",image,"image/jpeg")},data={"published":"false"},timeout=90),"Story photo upload")
+    result = checked(requests.post(graph+"/"+page+"/photo_stories",headers=headers,data={"photo_id":upload["id"]},timeout=90),"Story publication")
+    if not (result.get("success") or result.get("post_id") or result.get("id")):
+        raise SystemExit("Story not confirmed")
+    print("Story publication accepted"); sys.exit(0)
 if not image.startswith(b"\xff\xd8"):
     raise SystemExit("Expected JPEG image; refusing upload.")
 if kind == "reel":
@@ -92,9 +68,6 @@ if kind == "reel":
         from reel_style import render
         if "portraits" not in globals():
             raise SystemExit("Reels require three new distinct images")
-        message = caption.split("\n\n")[1]
-        parts = [s.strip()+"." for s in message.split(".") if s.strip()]
-        lines = [parts[0], parts[1] if len(parts)>1 else "ආදරේ හිතට දැනෙන දෙයක්.", "ආදරෙන්, සඳලි"]
         render(portraits, lines, out, rng.randrange(2**32))
         endpoint = graph+"/"+page+"/video_reels"
         start = checked(requests.post(endpoint,headers=headers,data={"upload_phase":"start"},timeout=30),"Reel session")
