@@ -21,6 +21,7 @@ jobs:
       SADALI_BUFFER_API_KEY: ${{ secrets.SADALI_BUFFER_API_KEY }}
       SADALI_BUFFER_PUBLISH_ENABLED: 'true'
       SADALI_TRACK_IMAGES: 'false'
+      EXPECTED_TIKTOK_HANDLE: 'sadalee1'
     steps:
       - uses: actions/checkout@v4
         with:
