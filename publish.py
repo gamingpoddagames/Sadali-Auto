@@ -55,6 +55,8 @@ from background_style import create
 portraits = [create([], rng.randrange(2**32), True) for _ in range(3)] if kind == "reel" else []
 image = portraits[0] if portraits else create(lines, rng.randrange(2**32), kind == "story")
 if kind == "story":
+    lines.append("තවත් ආදර වදන් සඳහා සඳලි Follow කරන්න.")
+    image = create(lines, rng.randrange(2**32), True)
     upload = checked(requests.post(graph+"/"+page+"/photos",headers=headers,files={"source":("story.jpg",image,"image/jpeg")},data={"published":"false"},timeout=90),"Story photo upload")
     result = checked(requests.post(graph+"/"+page+"/photo_stories",headers=headers,data={"photo_id":upload["id"]},timeout=90),"Story publication")
     if not (result.get("success") or result.get("post_id") or result.get("id")):
