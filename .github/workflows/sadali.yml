@@ -15,7 +15,7 @@ on:
       kind:
         description: Content type
         type: choice
-        options: [photo, reel, story]
+        options: [photo, reel, story, album]
         default: photo
       test_only:
         description: Verify Page identity without publishing
@@ -64,7 +64,7 @@ jobs:
         shell: bash
         run: |
           result=0
-          for kind in photo reel story; do
+          for kind in album reel story; do
             SADALI_KIND="$kind" python publish.py || result=1
           done
           exit "$result"
