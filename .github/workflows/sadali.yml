@@ -48,6 +48,14 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
       - run: python -m py_compile publish.py background_style.py reel_style.py
       - run: python -c "from background_style import create; assert create(['ආදරෙයි'], 123).startswith(bytes([255,216]))"
+      - name: Restore image rotation history
+        uses: actions/cache/restore@v4
+        with:
+          path: .sadali-image-history.json
+          key: sadali-images-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: sadali-images-
+      - name: Enable image tracking
+        run: echo 'SADALI_TRACK_IMAGES=true' >> "$GITHUB_ENV"
       - name: Publish selected content
         if: github.event_name == 'workflow_dispatch' || env.SADALI_TEST == 'true' || github.event.head_commit.message == 'Publish fresh Sadali post now'
         run: python publish.py
@@ -60,3 +68,10 @@ jobs:
             SADALI_KIND="$kind" python publish.py || result=1
           done
           exit "$result"
+
+      - name: Save image rotation history
+        if: always() && hashFiles('.sadali-image-history.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .sadali-image-history.json
+          key: sadali-images-${{ github.run_id }}-${{ github.run_attempt }}
