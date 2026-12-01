@@ -1,7 +1,10 @@
-import io, random, math, pathlib
+import io, random, math, pathlib, os, json
 from PIL import ImageOps
 
 _used = set()
+_history = pathlib.Path('.sadali-image-history.json')
+if os.getenv('SADALI_TRACK_IMAGES') == 'true' and _history.exists():
+    _used.update(pathlib.Path(p) for p in json.loads(_history.read_text()))
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 def create(lines, seed, vertical=False):
@@ -28,6 +31,8 @@ def create(lines, seed, vertical=False):
         if not available:
             _used.clear(); available = photos
         selected = r.choice(available); _used.add(selected)
+        if os.getenv('SADALI_TRACK_IMAGES') == 'true':
+            _history.write_text(json.dumps(sorted(str(p) for p in _used)))
         with Image.open(selected) as source:
             photo = ImageOps.contain(ImageOps.exif_transpose(source).convert('RGB'), (w,h))
         im = Image.new('RGBA',(w,h),(35,25,40,255))
