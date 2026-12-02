@@ -1,0 +1,35 @@
+name: Sadali Fashion Lookbook
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'assets/photos/sadali_*.jpg'
+      - 'scripts/fashion_lookbook.py'
+      - '.github/workflows/fashion-lookbook.yml'
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install renderer
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y ffmpeg
+          fi
+      - name: Render fashion reel
+        run: python3 scripts/fashion_lookbook.py
+      - name: Verify streams and decode full preview
+        run: |
+          ffprobe -v error -show_entries stream=codec_name,width,height,duration sadali-lookbook.mp4
+          ffmpeg -v error -xerror -i sadali-lookbook.mp4 -f null -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sadali-fashion-lookbook
+          path: sadali-lookbook.mp4
+          retention-days: 7
+          if-no-files-found: error
