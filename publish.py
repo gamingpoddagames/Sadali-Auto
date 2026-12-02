@@ -63,7 +63,7 @@ if kind == "story":
     result = checked(requests.post(graph+"/"+page+"/photo_stories",headers=headers,data={"photo_id":upload["id"]},timeout=90),"Story publication")
     if not (result.get("success") or result.get("post_id") or result.get("id")):
         raise SystemExit("Story not confirmed")
-    print("Story publication accepted"); sys.exit(0)
+    print("Story publication accepted:", result.get("post_id") or result.get("id") or "ID unavailable"); sys.exit(0)
 if kind == "album":
     images = [create([], rng.randrange(2**32), False) for _ in range(3)]
     media = []
@@ -97,6 +97,7 @@ if kind == "reel":
         finish = checked(requests.post(endpoint,headers=headers,data={"upload_phase":"finish","video_id":video_id,"video_state":"PUBLISHED","description":caption},timeout=60),"Reel publish request")
         if not finish.get("success"):
             raise SystemExit("Reel publish not accepted")
+        print(f"Reel submission accepted: {video_id}", flush=True)
         for _ in range(12):
             response = requests.get(graph+"/"+video_id,headers=headers,params={"fields":"status"},timeout=30)
             if not response.ok:
