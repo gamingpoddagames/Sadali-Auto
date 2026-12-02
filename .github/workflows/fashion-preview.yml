@@ -1,5 +1,8 @@
 name: Sadali Fashion Preview
 on:
+  push:
+    paths:
+      - '.github/workflows/fashion-preview.yml'
   workflow_dispatch:
     inputs:
       publish:
@@ -12,16 +15,18 @@ on:
 jobs:
   fashion:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install pillow requests
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install pillow requests diffusers transformers accelerate safetensors
       - run: python fashion_preview.py
         env:
           FASHION_DESIGN: ${{ inputs.design }}
-          FASHION_PUBLISH: ${{ inputs.publish }}
+          FASHION_PUBLISH: ${{ inputs.publish || 'false' }}
           FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
           FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
       - uses: actions/upload-artifact@v4
