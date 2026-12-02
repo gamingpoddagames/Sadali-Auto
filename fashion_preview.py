@@ -10,7 +10,8 @@ device="cuda" if torch.cuda.is_available() else "cpu"
 pipe=StableDiffusionXLPipeline.from_pretrained("segmind/SSD-1B",torch_dtype=torch.float16 if device=="cuda" else torch.float32,use_safetensors=True,variant="fp16" if device=="cuda" else None,low_cpu_mem_usage=True)
 pipe.to(device)
 pipe.enable_attention_slicing()
-pipe.enable_vae_slicing()
+if hasattr(pipe.vae, 'enable_slicing'):
+    pipe.vae.enable_slicing()
 prompt=f"Photorealistic high-end fashion ecommerce editorial, triptych of exactly three full length photos of the same adult South Asian female model in the identical {cut}, three fabric colors left to right: {colors}. Same cut, identical seams and neckline, each model separated, head to toe visible, natural skin, daylight fashion studio, cream background, detailed fabric texture, no text."
 with torch.inference_mode():
  photo=pipe(prompt=prompt,negative_prompt="drawing, illustration, cartoon, CGI, bad anatomy, blurry, cropped dress, text, watermark",width=1152,height=896,num_inference_steps=20,guidance_scale=9,generator=torch.Generator(device=device).manual_seed(datetime.date.today().toordinal()+idx)).images[0]
