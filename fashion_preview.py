@@ -1,35 +1,28 @@
-import datetime, os, io, random
+import datetime, os, random
+import torch, requests
+from diffusers import StableDiffusionXLPipeline
 from PIL import Image, ImageDraw, ImageFont
-from pathlib import Path
-import requests
-styles=[("Classic Bow Midi",4490,["#C77891","#A99BD8","#79B9C7"]),("Garden Wrap Dress",3990,["#87B99C","#E8A78E","#849CCB"]),("Evening Maxi",5490,["#9A4867","#375D82","#417E70"]),("Pleated Summer Dress",3490,["#F0C16E","#C6A4D9","#81C5BC"])]
-idx=int(os.getenv("FASHION_DESIGN",str(datetime.date.today().toordinal())))%len(styles)
-name,price,colors=styles[idx]
-im=Image.new("RGB",(1200,1200),"#FFF7F2")
+styles=[("Satin Cowl Midi",4490,"satin cowl neckline midi dress with slim straps", "dusty rose, lavender, sage green"),("Linen Tie Waist",3990,"tailored linen midi dress with short sleeves and tied waist","butter yellow, sky blue, peach"),("Evening Maxi",5490,"elegant A-line maxi dress with square neck and gathered sleeves","burgundy, navy, emerald"),("Korean Pleated Dress",3490,"modern Korean fashion pleated midi dress with fitted bodice","blush pink, lilac, mint")]
+idx=int(os.getenv("FASHION_DESIGN") or datetime.date.today().toordinal())%len(styles)
+name,price,cut,colors=styles[idx]
+torch.set_num_threads(min(4,os.cpu_count() or 2))
+device="cuda" if torch.cuda.is_available() else "cpu"
+pipe=StableDiffusionXLPipeline.from_pretrained("segmind/SSD-1B",torch_dtype=torch.float16 if device=="cuda" else torch.float32,use_safetensors=True,variant="fp16" if device=="cuda" else None,low_cpu_mem_usage=True)
+pipe.to(device)
+pipe.enable_attention_slicing()
+pipe.enable_vae_slicing()
+prompt=f"Photorealistic high-end fashion ecommerce editorial, triptych of exactly three full length photos of the same adult South Asian female model in the identical {cut}, three fabric colors left to right: {colors}. Same cut, identical seams and neckline, each model separated, head to toe visible, natural skin, daylight fashion studio, cream background, detailed fabric texture, no text."
+with torch.inference_mode():
+ photo=pipe(prompt=prompt,negative_prompt="drawing, illustration, cartoon, CGI, bad anatomy, blurry, cropped dress, text, watermark",width=1152,height=896,num_inference_steps=20,guidance_scale=9,generator=torch.Generator(device=device).manual_seed(datetime.date.today().toordinal()+idx)).images[0]
+im=Image.new("RGB",(1152,1100),"#FFF5F1")
+im.paste(photo,(0,100))
 d=ImageDraw.Draw(im)
-def font(n): return ImageFont.truetype("DejaVuSans.ttf",n)
-def center(x,y,s,n,fill="#513B49"): d.text((x,y),s,font=font(n),fill=fill,anchor="mt")
-center(600,35,"SADALI FASHION",52)
-center(600,110,name,40)
-for i,c in enumerate(colors):
- x=200+400*i
- d.rounded_rectangle((x-182,185,x+182,960),radius=30,fill="#F3E7E4")
- # Fashion illustration, identical cut in each color
- top=[(x-65,330),(x-110,360),(x-145,450),(x-88,475),(x-62,415),(x-48,550),(x+48,550),(x+62,415),(x+88,475),(x+145,450),(x+110,360),(x+65,330),(x+38,370),(x-38,370)]
- d.polygon(top,fill=c)
- hem=[(x-48,550),(x+48,550),(x+145,850+idx*18),(x-145,850+idx*18)]
- d.polygon(hem,fill=c)
- d.line((x-48,550,x+48,550),fill="#594653",width=5)
- if idx==0:
-  d.polygon([(x,550),(x-40,530),(x-40,575),(x,550),(x+40,530),(x+40,575)],fill="#594653")
- elif idx==1: d.line((x-40,370,x+48,550),fill="#594653",width=5)
- elif idx==2: d.line((x,370,x,550),fill="#594653",width=4)
- else:
-  for j in range(-3,4): d.line((x+j*12,560,x+j*36,890),fill="#594653",width=2)
- d.ellipse((x-22,905,x+22,949),fill=c)
-center(600,990,f"Estimated price: LKR {price:,}",42)
-center(600,1055,f"Design SF-{idx+1:03d}  |  Three colour concepts",30)
-center(600,1110,"Fashion concept • Tell us your favourite colour",27)
+def center(y,s,n):
+ d.text((576,y),s,font=ImageFont.truetype("DejaVuSans.ttf",n),anchor="mt",fill="#503745")
+center(12,"SADALI FASHION",42)
+center(62,name,26)
+center(1005,f"Estimated price: Rs. {price:,} | SF-{idx+1:03d}",30)
+center(1050,"Design concept | Three colour ideas",24)
 im.save("fashion-preview.jpg",quality=95)
 if os.getenv("FASHION_PUBLISH")=="true":
  token=os.environ["FACEBOOK_PAGE_ACCESS_TOKEN"]
