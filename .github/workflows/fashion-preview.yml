@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - '.github/workflows/fashion-preview.yml'
+      - 'fashion_preview.py'
   workflow_dispatch:
     inputs:
       publish:
