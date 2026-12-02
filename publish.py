@@ -98,7 +98,10 @@ if kind == "reel":
         if not finish.get("success"):
             raise SystemExit("Reel publish not accepted")
         for _ in range(12):
-            status = checked(requests.get(graph+"/"+video_id,headers=headers,params={"fields":"status"},timeout=30),"Reel status").get("status",{})
+            response = requests.get(graph+"/"+video_id,headers=headers,params={"fields":"status"},timeout=30)
+            if not response.ok:
+                raise SystemExit(f"Reel {video_id} accepted; verification HTTP {response.status_code}. Publication unknown; do not retry without checking Facebook.")
+            status = response.json().get("status",{})
             if status.get("publishing_phase",{}).get("status") == "complete":
                 print("Reel published:",video_id); sys.exit(0)
             if status.get("video_status") == "error":
