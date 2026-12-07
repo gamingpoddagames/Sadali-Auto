@@ -29,7 +29,9 @@ lines = [rng.choice(openers), rng.choice(thoughts), rng.choice(closers)]
 if kind == "reel":
     # Keep the Facebook reel wording aligned with Sadali TikTok.
     from sadali_shared_content import reel_lines
-    lines = reel_lines(day, slot)
+    # Two designated windows mirror TikTok; other windows get separate wording.
+    shared_slot = {"2":"morning","5":"night"}.get(slot_id, "window-"+slot_id)
+    lines = reel_lines(day, shared_slot)
 caption = "\n".join(lines) + "\n\n— සඳලි 🤍\nFollow"
 page = required("FACEBOOK_PAGE_ID")
 token = required("FACEBOOK_PAGE_ACCESS_TOKEN")
@@ -57,7 +59,7 @@ for post in posts.get("data", []):
         caption = "\n".join(lines) + "\n\n— සඳලි 🤍\nFollow\n" + caption.splitlines()[-1]
 from background_style import create
 portraits = [create([], rng.randrange(2**32), True)] if kind == "reel" else []
-image = portraits[0] if portraits else create(lines, rng.randrange(2**32), kind == "story")
+image = portraits[0] if portraits else (None if kind == "album" else create(lines, rng.randrange(2**32), kind == "story"))
 if kind == "story":
     upload = checked(requests.post(graph+"/"+page+"/photos",headers=headers,files={"source":("story.jpg",image,"image/jpeg")},data={"published":"false"},timeout=90),"Story photo upload")
     result = checked(requests.post(graph+"/"+page+"/photo_stories",headers=headers,data={"photo_id":upload["id"]},timeout=90),"Story publication")
