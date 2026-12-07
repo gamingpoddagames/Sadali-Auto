@@ -2,6 +2,7 @@ name: Sadali TikTok Reels (Buffer)
 on:
   schedule:
     - cron: '22 3,12 * * *'
+    - cron: '47 */3 * * *'
   workflow_dispatch:
   push:
     paths:
@@ -20,6 +21,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       SADALI_BUFFER_API_KEY: ${{ secrets.SADALI_BUFFER_API_KEY }}
       SADALI_BUFFER_PUBLISH_ENABLED: 'true'
+      SADALI_RECONCILE_ONLY: ${{ github.event.schedule == '47 */3 * * *' && 'true' || 'false' }}
       SADALI_TRACK_IMAGES: 'false'
       EXPECTED_TIKTOK_HANDLE: 'sadalee1'
     steps:
@@ -38,3 +40,11 @@ jobs:
         run: python -m py_compile sadali_buffer_publish.py scripts/buffer_tiktok_check.py reel_style.py background_style.py
       - name: Create and submit original Sadali TikTok reel through Buffer
         run: python sadali_buffer_publish.py
+      - name: Save actual TikTok delivery status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sadali-tiktok-status
+          path: output/tiktok-status/
+          if-no-files-found: warn
+          retention-days: 14
