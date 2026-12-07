@@ -9,6 +9,8 @@ import pathlib
 import random
 import subprocess
 import tempfile
+import time
+import re
 from urllib.parse import quote, urlparse
 from zoneinfo import ZoneInfo
 
@@ -21,6 +23,7 @@ REPO = "gamingpoddagames/Sadali-Auto"
 TARGET = "sadalee1"
 GITHUB = "https://api.github.com/repos/" + REPO
 FIELDS = "id text channelId status externalLink sentAt"
+CHECK_FIELDS = FIELDS + " schedulingType error { message }"
 
 def github(method, path, **kwargs):
     headers = {"Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json"}
@@ -66,15 +69,68 @@ def channel_for(key):
     return found[0]
 
 def verify(key, channel, post_id, caption):
-    data = gql(key, "query($id:PostId!){post(input:{id:$id}){" + FIELDS + "}}", {"id": post_id})["post"]
+    data = gql(key, "query($id:PostId!){post(input:{id:$id}){" + CHECK_FIELDS + "}}", {"id": post_id})["post"]
     if data["channelId"] != channel["id"] or data["text"] != caption:
         raise RuntimeError("Buffer post identity mismatch")
     url = urlparse(data.get("externalLink") or "")
-    published = data.get("status") == "sent" and url.scheme == "https" and url.hostname in ("tiktok.com", "www.tiktok.com") and url.path.startswith("/@" + TARGET + "/video/")
-    print("Buffer status:", data.get("status"), "TikTok public link verified:", published)
+    published = (data.get("status") == "sent" and url.scheme == "https"
+                 and url.hostname in ("tiktok.com", "www.tiktok.com")
+                 and re.fullmatch(r"/@" + TARGET + r"/video/[0-9]+/?", url.path, re.I))
+    status = data.get("status") or "unknown"
+    method = data.get("schedulingType") or "unknown"
+    print("Buffer status:", status, "Publishing method:", method,
+          "TikTok link verified:", bool(published), flush=True)
+    result = {"status": status, "automatic": method == "automatic",
+              "verified": bool(published)}
     if published:
-        print("PUBLISHED:", data["externalLink"])
-    return published
+        result["url"] = "https://www.tiktok.com" + url.path
+        print("PUBLISHED:", result["url"], flush=True)
+    if status == "error":
+        # Print the provider's display message, never the internal raw error or credentials.
+        message = str((data.get("error") or {}).get("message") or "No provider explanation")
+        message = re.sub(r"https?://\S+|[A-Za-z0-9_-]{45,}", "[redacted]", message)
+        result["error"] = " ".join(message.split())[:400]
+        print("Buffer publication error:", result["error"], flush=True)
+    return result
+
+def check_receipt(key, channel, receipt, wait=False):
+    # A shareNow response of sending is normal; verify the existing post
+    # without creating another copy. Read-only polls, bounded to two minutes.
+    for attempt in range(9 if wait else 1):
+        result = verify(key, channel, receipt["id"], receipt["caption"])
+        if result["verified"] or result["status"] == "error" or not result["automatic"]:
+            return result
+        if not wait or attempt == 8:
+            return result
+        time.sleep(15)
+
+def reconcile_recent(key, channel, now):
+    results = []
+    tags = {"sadali-tiktok-" + (now.date()-datetime.timedelta(days=i)).isoformat()[:7]
+            for i in range(4)}
+    prefixes = {"SADALI-" + (now.date()-datetime.timedelta(days=i)).isoformat() + "-" + slot
+                for i in range(4) for slot in ("morning","night")}
+    for tag in sorted(tags):
+        release = github("GET", "/releases/tags/" + tag)
+        if not release:
+            continue
+        for asset in release.get("assets", []):
+            name = asset["name"]
+            if not name.endswith("-receipt.json") or name[:-len("-receipt.json")] not in prefixes:
+                continue
+            response = requests.get(asset["browser_download_url"], timeout=40)
+            response.raise_for_status()
+            receipt = response.json()
+            if receipt.get("target") != TARGET:
+                raise RuntimeError("Stored TikTok receipt destination mismatch")
+            result = check_receipt(key, channel, receipt)
+            result["slot"] = name[:-len("-receipt.json")]
+            results.append(result)
+    folder = pathlib.Path("output/tiktok-status")
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "recent.json").write_text(json.dumps(results,ensure_ascii=False,indent=2))
+    print("RECENT TIKTOK STATUS:", json.dumps(results,ensure_ascii=False),flush=True)
+    return results
 
 def main():
     key = os.environ.get("SADALI_BUFFER_API_KEY", "").strip()
@@ -82,6 +138,9 @@ def main():
         raise SystemExit("Missing SADALI_BUFFER_API_KEY. No TikTok post attempted.")
     channel = channel_for(key)
     now = datetime.datetime.now(ZoneInfo("Asia/Colombo"))
+    recent = reconcile_recent(key, channel, now)
+    if os.getenv("SADALI_RECONCILE_ONLY") == "true":
+        return
     slot = "morning" if now.hour < 12 else "night"
     day = now.date().isoformat()
     tag = "sadali-tiktok-" + day[:7]
@@ -93,8 +152,10 @@ def main():
             response = requests.get(assets[prefix + "-receipt.json"]["browser_download_url"], timeout=40)
             response.raise_for_status()
             receipt = response.json()
-            verify(key, channel, receipt["id"], receipt["caption"])
+            result = check_receipt(key, channel, receipt, wait=True)
             print("Previously submitted; no duplicate attempted")
+            if not result["verified"]:
+                raise RuntimeError("Existing TikTok submission not confirmed; inspect status before retrying")
             return
         if prefix + "-attempt.json" in assets:
             raise RuntimeError("Prior Buffer create attempt is uncertain; reconcile manually, do not duplicate")
@@ -140,8 +201,12 @@ def main():
     if not post.get("id") or post.get("channelId") != channel["id"]:
         raise RuntimeError("Buffer did not confirm creation; do not blindly retry: " + str(result.get("message", "unknown")))
     release_asset(release["id"], prefix + "-receipt.json", json.dumps({"id": post["id"], "caption": caption, "target": TARGET}, ensure_ascii=False).encode(), "application/json")
-    verify(key, channel, post["id"], caption)
-    print("Buffer post submitted; TikTok publication may finish asynchronously")
+    result = check_receipt(key, channel, {"id":post["id"],"caption":caption}, wait=True)
+    folder = pathlib.Path("output/tiktok-status")
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "latest.json").write_text(json.dumps(result,ensure_ascii=False,indent=2))
+    if not result["verified"]:
+        raise RuntimeError("TikTok publication not confirmed; receipt retained, no blind retry")
 
 if __name__ == "__main__":
     main()
