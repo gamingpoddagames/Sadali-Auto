@@ -26,10 +26,12 @@ def create(lines, seed, vertical=False):
         g.ellipse((x-q,y-q,x+q,y+q),fill=(255,220,195,r.randrange(10,65)))
     im=Image.alpha_composite(im.convert("RGBA"),glow.filter(ImageFilter.GaussianBlur(40)))
     photos = sorted(p for p in pathlib.Path('assets/photos').glob('*') if p.suffix.lower() in ('.jpg','.jpeg','.png','.webp'))
-    if photos:
-        available = [p for p in photos if p not in _used]
-        if not available:
-            _used.clear(); available = photos
+    available = [p for p in photos if p not in _used]
+    if not available:
+        # Never reset the used-photo history. A fresh original graphic is
+        # preferable to recycling the same portrait.
+        photos = []
+    if available:
         selected = r.choice(available); _used.add(selected)
         if os.getenv('SADALI_TRACK_IMAGES') == 'true':
             _history.write_text(json.dumps(sorted(str(p) for p in _used)))
